@@ -1,0 +1,548 @@
+<!doctype html>
+<!--
+  visual-recap template. Section rules live in references/sections.md.
+  Copy this file, fill every {{PLACEHOLDER}}, delete sections the change does
+  not need, delete these HTML comments. Keep <style> and the scripts as they are.
+
+  - Theme: light or dark, picked from the OS setting and remembered from the
+    toggle. Themes are the [data-theme] blocks at the top of <style>.
+  - Sections: each <section data-title="..."> is numbered and added to the
+    sidebar automatically, in document order.
+  - Diffs: paste a real unified diff inside <script type="text/plain" class="diff">,
+    one file per block. Escape a literal "</script" as "<\/script".
+    data-notes='[{"line": 42, "text": "..."}]' anchors to NEW-side line numbers;
+    add "side": "old" for removed lines.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem("visual-recap-theme"); } catch (e) {}
+    document.documentElement.dataset.theme = saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  })();
+</script>
+<title>{{TITLE}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Themes. Each [data-theme] block sets every variable; the toggle cycles through all blocks. */
+  [data-theme="light"] {
+    --bg: #ffffff; --sidebar-bg: #fafafa; --surface: #ffffff; --surface-2: #f4f4f5; --ink: #09090b; --muted: #71717a; --line: #e4e4e7;
+    --accent: #18181b; --accent-soft: #f4f4f5; --accent-line: #e4e4e7; --hl-bg: transparent;
+    --add: #16a34a; --add-bg: #f0fdf4; --add-strong: #dcfce7;
+    --del: #dc2626; --del-bg: #fef2f2; --del-strong: #fee2e2;
+    --mod: #ca8a04; --mod-bg: #fefce8; --ren: #7c3aed; --ren-bg: #f5f3ff;
+    --note-bg: #fafafa;
+    --font-body: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-label: var(--font-body); --font-number: var(--font-body); --font-diagram: var(--font-body);
+    --body-size: 15px; --body-lh: 1.6; --h1-size: 30px;
+    --label-case: none; --label-track: 0; --label-size: 13px; --label-weight: 500;
+    --eyebrow-color: var(--ink); --eyebrow-size: 17px; --eyebrow-prefix: ""; --eyebrow-suffix: ".  ";
+    --radius: 12px; --radius-sm: 8px; --shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    --hero-bg: var(--surface); --hero-line: var(--line); --kpi-label-order: -1; --toc-active-bar: transparent;
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --bg: #09090b; --sidebar-bg: #0c0c0e; --surface: #111113; --surface-2: #1c1c1f; --ink: #fafafa; --muted: #a1a1aa; --line: #27272a;
+    --accent: #fafafa; --accent-soft: #1c1c1f; --accent-line: #3f3f46; --hl-bg: transparent;
+    --add: #4ade80; --add-bg: rgba(74, 222, 128, 0.08); --add-strong: rgba(74, 222, 128, 0.18);
+    --del: #f87171; --del-bg: rgba(248, 113, 113, 0.08); --del-strong: rgba(248, 113, 113, 0.18);
+    --mod: #facc15; --mod-bg: rgba(250, 204, 21, 0.10); --ren: #a78bfa; --ren-bg: rgba(167, 139, 250, 0.12);
+    --note-bg: #18181b;
+    --font-body: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-label: var(--font-body); --font-number: var(--font-body); --font-diagram: var(--font-body);
+    --body-size: 15px; --body-lh: 1.6; --h1-size: 30px;
+    --label-case: none; --label-track: 0; --label-size: 13px; --label-weight: 500;
+    --eyebrow-color: var(--ink); --eyebrow-size: 17px; --eyebrow-prefix: ""; --eyebrow-suffix: ".  ";
+    --radius: 12px; --radius-sm: 8px; --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --hero-bg: var(--surface); --hero-line: var(--line); --kpi-label-order: -1; --toc-active-bar: transparent;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: var(--body-size)/var(--body-lh) var(--font-body); -webkit-font-smoothing: antialiased; }
+  code { font: 0.86em var(--font-mono); background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+  a { color: var(--accent); }
+  strong.hl { color: var(--accent); background: var(--hl-bg); font-weight: 600; }
+  .label-text, aside .toc-title, .kpi .label, .compare .label, .files .group, table.grid th {
+    font: var(--label-weight) var(--label-size) var(--font-label); letter-spacing: var(--label-track); text-transform: var(--label-case); color: var(--muted);
+  }
+
+  .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh; }
+  aside { position: sticky; top: 0; align-self: start; height: 100vh; padding: 28px 16px; display: flex; flex-direction: column; gap: 12px; background: var(--sidebar-bg); border-right: 1px solid var(--line); }
+  aside .toc-title { padding: 0 10px; }
+  aside ol { list-style: none; margin: 0; padding: 0; counter-reset: toc; }
+  aside li { counter-increment: toc; }
+  aside a { display: block; font: 13.5px/1.4 var(--font-body); color: var(--muted); text-decoration: none; padding: 6px 10px; border-left: 2px solid transparent; border-radius: var(--radius-sm); }
+  aside a::before { content: counter(toc) ". "; font-variant-numeric: tabular-nums; }
+  aside a:hover { color: var(--ink); background: var(--surface-2); }
+  aside a.active { color: var(--ink); background: var(--surface-2); border-left-color: var(--toc-active-bar); font-weight: 500; }
+  .theme-toggle { margin-top: auto; font: 12.5px var(--font-body); color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 7px 10px; cursor: pointer; text-align: left; box-shadow: var(--shadow); }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } aside { display: none; } }
+
+  main { padding: 36px 40px 120px; counter-reset: sec; min-width: 0; max-width: 1080px; width: 100%; margin: 0 auto; }
+  section[data-title] { counter-increment: sec; margin-bottom: 56px; scroll-margin-top: 24px; }
+  .eyebrow { font: 600 var(--eyebrow-size) var(--font-label); letter-spacing: var(--label-track); text-transform: var(--label-case); color: var(--eyebrow-color); margin: 0 0 16px; }
+  .eyebrow::before { content: var(--eyebrow-prefix) counter(sec) var(--eyebrow-suffix); white-space: pre; color: var(--muted); }
+  .lede { color: var(--muted); margin: -6px 0 16px; }
+  h3 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; box-shadow: var(--shadow); }
+
+  .hero { background: var(--hero-bg); border: 1px solid var(--hero-line); border-radius: var(--radius); padding: 28px 32px; box-shadow: var(--shadow); }
+  .hero h1 { font-size: var(--h1-size); line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.02em; font-weight: 600; }
+  .hero .meta { font: 13px var(--font-mono); color: var(--muted); margin-bottom: 20px; }
+  .hero .meta span + span::before { content: " · "; }
+  .hero p { margin: 0 0 14px; } .hero p:last-child { margin: 0; }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 12px; }
+  .kpi { display: flex; flex-direction: column; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+  .kpi b { font: 600 28px/1.15 var(--font-number); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .kpi .label { order: var(--kpi-label-order); margin: 2px 0; }
+  .kpi .sub { font: 12.5px var(--font-body); color: var(--muted); order: 2; }
+  .kpi .sub.up { color: var(--add); } .kpi .sub.up::before { content: "↗ "; }
+  .kpi .sub.bad { color: var(--del); } .kpi .sub.bad::before { content: "↘ "; }
+  .plus { color: var(--add); } .minus { color: var(--del); }
+  .housekeeping { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; font: 13px var(--font-body); color: var(--muted); box-shadow: var(--shadow); }
+  .pill { font: 500 12px var(--font-body); padding: 3px 8px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+  .pill.ok { color: var(--add); background: var(--add-bg); border-color: var(--add-strong); }
+  .pill.warn { color: var(--mod); background: var(--mod-bg); border-color: var(--mod-bg); }
+  .pill.bad { color: var(--del); background: var(--del-bg); border-color: var(--del-strong); }
+  .pill.na { color: var(--muted); background: var(--surface-2); border-color: var(--line); }
+
+  .badge { display: inline-block; min-width: 22px; text-align: center; font: 600 11px/1 var(--font-mono); padding: 4px 6px; border-radius: 5px; }
+  .badge.added { color: var(--add); background: var(--add-bg); }
+  .badge.removed { color: var(--del); background: var(--del-bg); }
+  .badge.modified { color: var(--mod); background: var(--mod-bg); }
+  .badge.renamed { color: var(--ren); background: var(--ren-bg); }
+
+  figure.diagram { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; overflow-x: auto; box-shadow: var(--shadow); }
+  pre.mermaid { margin: 0; text-align: center; font: 12px var(--font-mono); color: var(--muted); }
+  figcaption { color: var(--muted); font-size: 0.9em; margin-top: 12px; }
+
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .compare + .compare { margin-top: 12px; }
+  .compare > div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; min-width: 0; box-shadow: var(--shadow); }
+  .compare .before { border-top: 3px solid var(--del); } .compare .after { border-top: 3px solid var(--add); }
+  .compare .label { margin-bottom: 10px; }
+  .compare ul, .compare ol { margin: 0; padding-left: 20px; }
+  @media (max-width: 760px) { .compare { grid-template-columns: 1fr; } }
+
+  .files { list-style: none; margin: 0; padding: 0; }
+  .files li { display: grid; grid-template-columns: 30px minmax(0, 1fr) 120px 80px; gap: 14px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .files li:last-child { border-bottom: 0; }
+  .files .path { font: 13px var(--font-mono); overflow-wrap: anywhere; }
+  .files .path small { display: block; font: 0.92em var(--font-body); color: var(--muted); margin-top: 2px; }
+  .files .group { display: block; padding: 16px 0 4px; }
+  .files .group:first-child { padding-top: 0; }
+  .bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--surface-2); }
+  .bar i { display: block; } .bar .a { background: var(--add); } .bar .d { background: var(--del); }
+  .counts { font: 12px var(--font-mono); text-align: right; }
+  .counts .a { color: var(--add); } .counts .d { color: var(--del); }
+
+  table.grid { width: 100%; border-collapse: collapse; font-size: 0.93em; }
+  table.grid th, table.grid td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.grid tr:last-child td { border-bottom: 0; }
+  table.grid s { color: var(--muted); }
+  .endpoint { display: flex; gap: 10px; align-items: center; font: 600 14px var(--font-mono); margin-bottom: 12px; }
+  .method { padding: 3px 8px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--line); }
+  .stack > * + * { margin-top: 12px; }
+
+  .tabs { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+  .tablist { display: flex; flex-wrap: wrap; gap: 2px; padding: 8px 8px 0; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+  .tablist button { font: 12.5px var(--font-mono); color: var(--muted); background: transparent; border: 1px solid transparent; border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; padding: 8px 12px; cursor: pointer; }
+  .tablist button[aria-selected="true"] { color: var(--ink); background: var(--surface); border-color: var(--line); margin-bottom: -1px; }
+  .tabpanel { padding: 18px 20px 22px; } .tabpanel[hidden] { display: none; }
+  .tabpanel .summary { margin: 0 0 14px; }
+
+  .diff-view { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+  .diff-view table { width: 100%; border-collapse: collapse; table-layout: fixed; font: 12.5px/1.55 var(--font-mono); }
+  .diff-view td { padding: 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; }
+  .diff-view td.no { text-align: right; color: var(--muted); user-select: none; border-right: 1px solid var(--line); }
+  .diff-view td.del { background: var(--del-bg); } .diff-view td.no.del { background: var(--del-strong); }
+  .diff-view td.add { background: var(--add-bg); } .diff-view td.no.add { background: var(--add-strong); }
+  .diff-view td.empty { background: var(--surface-2); }
+  .diff-view tr.hunk td { background: var(--surface-2); color: var(--muted); padding: 3px 8px; }
+  .diff-view tr.note td { background: var(--note-bg); border-top: 1px solid var(--accent-line); border-bottom: 1px solid var(--accent-line); font: 14px/1.5 var(--font-body); padding: 7px 14px; white-space: normal; }
+  .diff-view tr.note td::before { content: "▲ "; color: var(--accent); }
+
+  .findings { list-style: none; padding: 0; margin: 0; }
+  .findings li { display: grid; grid-template-columns: 18px 76px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .findings li:last-child { border-bottom: 0; }
+  .findings input { margin: 4px 0 0; accent-color: var(--accent); }
+  .findings .pill { justify-self: start; }
+  .findings .text { outline: none; border-radius: 6px; padding: 0 4px; margin: 0 -4px; }
+  .findings .text:focus { box-shadow: 0 0 0 2px var(--accent-line); background: var(--surface-2); }
+  .findings li[data-line]::after { content: attr(data-path) ":" attr(data-line); grid-column: 3; font: 12px var(--font-mono); color: var(--muted); margin-top: -6px; }
+  .findings li:not([data-line])[data-path]::after { content: attr(data-path) " · review body"; grid-column: 3; font: 12px var(--font-mono); color: var(--muted); margin-top: -6px; }
+  .findings li:has(input:not(:checked)) .text { color: var(--muted); }
+  .review-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--line); margin: 8px -22px 0; padding: 14px 22px 0; }
+  .review-count { font-size: 13px; color: var(--muted); margin-right: auto; }
+  .review-bar select, .review-bar button { font: 500 13px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 7px 12px; box-shadow: var(--shadow); cursor: pointer; }
+  .review-bar button { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  .review-bar button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .review-preview { margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .review-preview summary { cursor: pointer; }
+  .review-preview pre { margin: 10px 0 0; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); font: 12px/1.5 var(--font-mono); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+
+  .reentry { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .reentry ul { margin: 0; padding-left: 18px; }
+  .reentry li + li { margin-top: 6px; }
+
+  footer { color: var(--muted); font: 12px var(--font-mono); border-top: 1px solid var(--line); padding-top: 18px; }
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <div class="toc-title">Contents</div>
+  <ol id="toc"></ol>
+  <button class="theme-toggle" type="button">◐ theme</button>
+</aside>
+
+<main>
+
+<section id="summary" data-title="Summary">
+  <h2 class="eyebrow">Executive summary</h2>
+  <div class="hero">
+    <h1>{{TITLE — the change as a claim, ≤70 chars}}</h1>
+    <div class="meta"><span>{{repo}}</span><span>{{scope, e.g. feature/x → main}}</span><span>{{N}} files</span><span>+{{A}} / −{{D}} lines</span></div>
+    <p>{{WHY — the problem and what made it painful. Use <strong class="hl">highlights</strong> for the 1–3 phrases a skimmer must catch.}}</p>
+    <p>{{CORE IDEA — what the change does about it.}}</p>
+    <p>{{SHAPE — how it is implemented, in one or two sentences.}}</p>
+  </div>
+</section>
+
+<section id="metrics" data-title="Metrics">
+  <h2 class="eyebrow">Key metrics</h2>
+  <div class="kpis">
+    <div class="kpi"><b class="plus">+{{A}}</b><span class="label">Lines added</span></div>
+    <div class="kpi"><b class="minus">−{{D}}</b><span class="label">Lines removed</span></div>
+    <div class="kpi"><b>{{N}}</b><span class="label">Files changed</span><span class="sub">{{added/modified/removed split}}</span></div>
+    <div class="kpi"><b>{{N}}</b><span class="label">Commits</span></div>
+    <!-- Domain metric with a previous value:
+    <div class="kpi"><b>12</b><span class="label">Registrations</span><span class="sub up">was 10</span></div> -->
+  </div>
+  <div class="housekeeping">
+    Housekeeping:
+    <span class="pill ok">{{CHANGELOG updated}}</span>
+    <span class="pill warn">{{README not updated}}</span>
+    <span class="pill bad">{{No tests added}}</span>
+  </div>
+</section>
+
+<section id="architecture" data-title="Architecture">
+  <h2 class="eyebrow">Architecture</h2>
+  <p class="lede">{{One sentence: what the reader should see in the diagram.}}</p>
+  <figure class="diagram">
+<pre class="mermaid">
+flowchart TB
+  A[Client] -->|POST /refresh| B[AuthController]:::added
+  B -->|rotates| C[(sessions)]
+</pre>
+    <figcaption>{{Legend or caveat. New nodes are outlined in green, removed ones dashed red.}}</figcaption>
+  </figure>
+</section>
+
+<section id="before-after" data-title="Before / After">
+  <h2 class="eyebrow">Before / After</h2>
+  <div class="compare">
+    <div class="before"><div class="label">Before</div>{{BEFORE — behaviour, flow steps, or an HTML mock}}</div>
+    <div class="after"><div class="label">After</div>{{AFTER}}</div>
+  </div>
+</section>
+
+<section id="flow" data-title="State Flow">
+  <h2 class="eyebrow">State flow</h2>
+  <figure class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  participant U as User
+  participant S as Server
+  U->>S: request
+  S-->>U: response
+</pre>
+    <figcaption>{{What sequence or state machine this shows.}}</figcaption>
+  </figure>
+</section>
+
+<section id="contracts" data-title="Contracts">
+  <h2 class="eyebrow">Contract changes</h2>
+  <div class="stack">
+    <div class="card">
+      <div class="endpoint"><span class="method">{{METHOD}}</span>{{/path or Entity}} <span class="badge added">added</span></div>
+      <table class="grid">
+        <tr><th>Field</th><th>Type</th><th>Change</th><th>Note</th></tr>
+        <tr><td><code>{{field}}</code></td><td><s>{{old}}</s> {{new}}</td><td><span class="badge modified">modified</span></td><td>{{breaking? why}}</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="files" data-title="File Map">
+  <h2 class="eyebrow">File map</h2>
+  <div class="card">
+    <ul class="files">
+      <li class="group">{{Source}}</li>
+      <li>
+        <span class="badge modified">M</span>
+        <span class="path">{{path/to/file.ts}}<small>{{what changed here, one line}}</small></span>
+        <span class="bar"><i class="a" style="width:{{A%}}"></i><i class="d" style="width:{{D%}}"></i></span>
+        <span class="counts"><span class="a">+{{a}}</span> <span class="d">−{{d}}</span></span>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section id="key-changes" data-title="Key Changes">
+  <h2 class="eyebrow">Key changes</h2>
+  <div class="tabs">
+    <div class="tablist" role="tablist">
+      <button role="tab" aria-selected="true">{{file-a.ts}}</button>
+      <button role="tab" aria-selected="false">{{file-b.ts}}</button>
+    </div>
+    <div class="tabpanel" role="tabpanel">
+      <p class="summary">{{ONE LINE: what this file's change does and why.}}</p>
+      <div class="diff-view" data-notes='[{"line": 12, "text": "{{why this hunk matters}}"}]'>
+<script type="text/plain" class="diff">
+{{PASTE THE REAL UNIFIED DIFF FOR file-a.ts}}
+</script>
+      </div>
+    </div>
+    <div class="tabpanel" role="tabpanel" hidden>
+      <p class="summary">{{ONE LINE}}</p>
+      <div class="diff-view" data-notes='[]'>
+<script type="text/plain" class="diff">
+{{PASTE THE REAL UNIFIED DIFF FOR file-b.ts}}
+</script>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="review" data-title="Code Review">
+  <h2 class="eyebrow">Code review</h2>
+  <!-- data-pr: "owner/repo#number" when the scope is a PR; empty targets the PR of the
+       branch checked out where the command runs. Per finding: data-path, and data-line
+       only when that line is inside a hunk of the diff (inline comment); otherwise the
+       finding goes to the review body. data-side="old" for a removed line.
+       Leave "good" findings unchecked. -->
+  <div class="card review" data-pr="{{owner/repo#number or empty}}">
+    <ul class="findings">
+      <li data-path="{{path}}" data-line="{{line}}"><input type="checkbox" aria-label="Include in review"><span class="pill ok">good</span><div class="text" contenteditable="true">{{What is solid and why.}}</div></li>
+      <li data-path="{{path}}" data-line="{{line}}"><input type="checkbox" checked aria-label="Include in review"><span class="pill warn">risk</span><div class="text" contenteditable="true">{{Specific risk and what to check.}}</div></li>
+      <li data-path="{{path}}" data-line="{{line}}"><input type="checkbox" checked aria-label="Include in review"><span class="pill bad">issue</span><div class="text" contenteditable="true">{{Concrete problem and the fix.}}</div></li>
+      <li data-path="{{path}}"><input type="checkbox" checked aria-label="Include in review"><span class="pill na">question</span><div class="text" contenteditable="true">{{Intent the diff leaves unclear.}}</div></li>
+    </ul>
+    <div class="review-bar">
+      <span class="review-count"></span>
+      <select class="review-event" aria-label="Review type">
+        <option value="COMMENT">Comment</option>
+        <option value="REQUEST_CHANGES">Request changes</option>
+        <option value="APPROVE">Approve</option>
+      </select>
+      <button class="review-copy" type="button">Copy gh command</button>
+    </div>
+    <details class="review-preview"><summary>Preview command</summary><pre></pre></details>
+  </div>
+</section>
+
+<section id="decisions" data-title="Decisions">
+  <h2 class="eyebrow">Decisions</h2>
+  <div class="card">
+    <table class="grid">
+      <tr><th>Decision</th><th>Alternatives</th><th>Why</th></tr>
+      <tr><td>{{What was chosen}}</td><td>{{What was rejected}}</td><td>{{The trade-off. Mark "(inferred)" if not stated anywhere.}}</td></tr>
+    </table>
+  </div>
+</section>
+
+<section id="reentry" data-title="Re-entry">
+  <h2 class="eyebrow">Re-entry</h2>
+  <p class="lede">For whoever picks this up next, including future you.</p>
+  <div class="reentry">
+    <div class="card"><h3>Where things live</h3><ul><li>{{path — role}}</li></ul></div>
+    <div class="card"><h3>How to exercise it</h3><ul><li><code>{{command}}</code></li></ul></div>
+    <div class="card"><h3>Gotchas</h3><ul><li>{{Non-obvious constraint}}</li></ul></div>
+    <div class="card"><h3>Open threads</h3><ul><li>{{Follow-up left undone}}</li></ul></div>
+  </div>
+</section>
+
+<footer>visual-recap · {{DIFF COMMAND}} · {{DATE}} · code excerpts copied from the diff; prose is a summary</footer>
+</main>
+</div>
+
+<script>
+(function () {
+  var toc = document.getElementById("toc");
+  var sections = document.querySelectorAll("main section[data-title]");
+  sections.forEach(function (s) {
+    var li = document.createElement("li"), a = document.createElement("a");
+    a.href = "#" + s.id; a.textContent = s.dataset.title; li.appendChild(a); toc.appendChild(li);
+  });
+  var links = toc.querySelectorAll("a");
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      links.forEach(function (l) { l.classList.toggle("active", l.getAttribute("href") === "#" + e.target.id); });
+    });
+  }, { rootMargin: "-20% 0px -70% 0px" });
+  sections.forEach(function (s) { spy.observe(s); });
+
+  function parseUnified(text) {
+    var rows = [], o = 0, n = 0, inHunk = false, del = [], add = [];
+    function flush() {
+      var m = Math.max(del.length, add.length);
+      for (var i = 0; i < m; i++) rows.push({ l: del[i] || null, r: add[i] || null, kind: "chg" });
+      del = []; add = [];
+    }
+    text.replace(/\r/g, "").replace(/^\n+|\n+$/g, "").split("\n").forEach(function (line) {
+      var h = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/);
+      if (h) { flush(); o = +h[1]; n = +h[2]; inHunk = true; rows.push({ kind: "hunk", text: line }); return; }
+      if (line.indexOf("diff --git ") === 0) { flush(); inHunk = false; return; }
+      if (!inHunk || line.charAt(0) === "\\") return;
+      var c = line.charAt(0), body = line.slice(1);
+      if (c === "-") del.push({ no: o++, text: body });
+      else if (c === "+") add.push({ no: n++, text: body });
+      else { flush(); rows.push({ kind: "ctx", l: { no: o++, text: body }, r: { no: n++, text: body } }); }
+    });
+    flush();
+    return rows;
+  }
+  function td(cls, text) { var el = document.createElement("td"); el.className = cls; el.textContent = text; return el; }
+  function side(tr, cell, kind, cls) {
+    if (!cell) { tr.appendChild(td("no empty", "")); tr.appendChild(td("code empty", "")); return; }
+    var mark = kind === "ctx" ? "" : " " + cls;
+    tr.appendChild(td("no" + mark, String(cell.no)));
+    tr.appendChild(td("code" + mark, cell.text));
+  }
+  document.querySelectorAll(".diff-view").forEach(function (view) {
+    var src = view.querySelector("script.diff");
+    if (!src) return;
+    var notes = [];
+    try { notes = JSON.parse(view.getAttribute("data-notes") || "[]"); } catch (e) { console.warn("bad data-notes", e); }
+    var rows = parseUnified(src.textContent.replace(/<\\\/script/gi, "</script"));
+    var addOnly = rows.every(function (r) { return r.kind !== "chg" || !r.l; });
+    var span = addOnly ? 2 : 4;
+    var table = document.createElement("table");
+    var cols = document.createElement("colgroup");
+    cols.innerHTML = addOnly ? '<col style="width:48px"><col>' : '<col style="width:48px"><col><col style="width:48px"><col>';
+    table.appendChild(cols);
+    rows.forEach(function (row) {
+      var tr = document.createElement("tr");
+      if (row.kind === "hunk") {
+        tr.className = "hunk"; var cell = td("", row.text); cell.colSpan = span; tr.appendChild(cell);
+        table.appendChild(tr); return;
+      }
+      if (!addOnly) side(tr, row.l, row.kind, "del");
+      side(tr, row.r, row.kind, "add");
+      table.appendChild(tr);
+      notes.forEach(function (note) {
+        var target = note.side === "old" ? row.l : row.r;
+        if (target && target.no === note.line) {
+          var ntr = document.createElement("tr"); ntr.className = "note";
+          var ncell = td("", note.text); ncell.colSpan = span; ntr.appendChild(ncell);
+          table.appendChild(ntr);
+        }
+      });
+    });
+    view.appendChild(table);
+  });
+
+  document.querySelectorAll(".tabs").forEach(function (tabs) {
+    var buttons = tabs.querySelectorAll('[role="tab"]');
+    var panels = tabs.querySelectorAll('[role="tabpanel"]');
+    buttons.forEach(function (btn, i) {
+      btn.addEventListener("click", function () {
+        buttons.forEach(function (b, j) { b.setAttribute("aria-selected", String(i === j)); });
+        panels.forEach(function (p, j) { p.hidden = i !== j; });
+      });
+    });
+  });
+
+  var review = document.querySelector(".review");
+  if (review) {
+    var items = Array.prototype.slice.call(review.querySelectorAll(".findings li"));
+    var copyBtn = review.querySelector(".review-copy");
+    var command = "";
+    var plain = function (el) {
+      var c = el.cloneNode(true);
+      c.querySelectorAll("code").forEach(function (x) { x.replaceWith("`" + x.textContent + "`"); });
+      return c.textContent.replace(/\s+/g, " ").trim();
+    };
+    var build = function () {
+      var picked = items.filter(function (li) { return li.querySelector("input").checked; });
+      var comments = [], general = [];
+      picked.forEach(function (li) {
+        var text = "**" + li.querySelector(".pill").textContent.trim() + ":** " + plain(li.querySelector(".text"));
+        var line = parseInt(li.dataset.line, 10);
+        if (li.dataset.path && line) comments.push({ path: li.dataset.path, line: line, side: li.dataset.side === "old" ? "LEFT" : "RIGHT", body: text });
+        else general.push("- " + text + (li.dataset.path ? " (`" + li.dataset.path + "`)" : ""));
+      });
+      var payload = { event: review.querySelector(".review-event").value, body: general.length ? general.join("\n") : "See inline comments.", comments: comments };
+      var m = (review.dataset.pr || "").trim().match(/^([^\/\s]+)\/([^#\s]+)#(\d+)$/);
+      var endpoint = m ? "repos/" + m[1] + "/" + m[2] + "/pulls/" + m[3] + "/reviews"
+                       : "repos/{owner}/{repo}/pulls/$(gh pr view --json number -q .number)/reviews";
+      command = "gh api --method POST \"" + endpoint + "\" --input - <<'VISUAL_RECAP_REVIEW'\n" + JSON.stringify(payload, null, 2) + "\nVISUAL_RECAP_REVIEW";
+      review.querySelector(".review-count").textContent = picked.length + " of " + items.length + " selected · " + comments.length + " inline, " + general.length + " in body";
+      review.querySelector(".review-preview pre").textContent = command;
+      copyBtn.disabled = picked.length === 0;
+    };
+    review.addEventListener("change", build);
+    review.addEventListener("input", build);
+    copyBtn.addEventListener("click", function () {
+      var done = function () { copyBtn.textContent = "Copied. Paste it in your terminal"; setTimeout(function () { copyBtn.textContent = "Copy gh command"; }, 2500); };
+      var fallback = function () { var d = review.querySelector(".review-preview"); d.open = true; getSelection().selectAllChildren(d.querySelector("pre")); };
+      if (navigator.clipboard) navigator.clipboard.writeText(command).then(done, fallback); else fallback();
+    });
+    build();
+  }
+})();
+</script>
+<script type="module">
+  const blocks = [...document.querySelectorAll("pre.mermaid")];
+  blocks.forEach((b) => { b.dataset.src = b.textContent; });
+  let mermaid;
+  async function render() {
+    if (!blocks.length) return;
+    mermaid ??= (await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs")).default;
+    const css = getComputedStyle(document.documentElement);
+    const v = (name) => css.getPropertyValue(name).trim();
+    mermaid.initialize({
+      startOnLoad: false, securityLevel: "strict", theme: "base",
+      themeVariables: {
+        darkMode: v("color-scheme") === "dark", fontFamily: v("--font-diagram"), fontSize: "13px",
+        background: v("--surface"), primaryColor: v("--surface-2"), primaryTextColor: v("--ink"),
+        primaryBorderColor: v("--line"), lineColor: v("--muted"), secondaryColor: v("--accent-soft"),
+        tertiaryColor: v("--surface"), textColor: v("--ink"), edgeLabelBackground: v("--surface"),
+        clusterBkg: v("--accent-soft"), clusterBorder: v("--accent-line"),
+        actorBkg: v("--surface-2"), actorBorder: v("--line"), actorTextColor: v("--ink"),
+        signalColor: v("--muted"), signalTextColor: v("--ink"), noteBkgColor: v("--note-bg"), noteTextColor: v("--ink"),
+      },
+      themeCSS: `.added > rect, .added > polygon, .added > path { stroke: ${v("--add")} !important; stroke-width: 2px !important; }
+                 .removed > rect, .removed > polygon, .removed > path { stroke: ${v("--del")} !important; stroke-dasharray: 5 4; }`,
+    });
+    blocks.forEach((b) => { b.removeAttribute("data-processed"); b.textContent = b.dataset.src; });
+    await mermaid.run({ nodes: blocks });
+  }
+  const rulesOf = (sheet) => { try { return [...sheet.cssRules]; } catch { return []; } };
+  const themes = [...document.styleSheets].flatMap(rulesOf)
+    .map((rule) => (rule.selectorText || "").match(/^\[data-theme="([^"]+)"\]$/)?.[1]).filter(Boolean);
+  const toggle = document.querySelector(".theme-toggle");
+  const label = () => { const t = document.documentElement.dataset.theme; toggle.textContent = "◐ " + t.charAt(0).toUpperCase() + t.slice(1); };
+  toggle.addEventListener("click", () => {
+    const html = document.documentElement;
+    html.dataset.theme = themes[(themes.indexOf(html.dataset.theme) + 1) % themes.length];
+    try { localStorage.setItem("visual-recap-theme", html.dataset.theme); } catch {}
+    label();
+    render();
+  });
+  label();
+  render();
+</script>
+</body>
+</html>
